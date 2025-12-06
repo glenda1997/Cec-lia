@@ -1,0 +1,86 @@
+<script>
+  const video = document.getElementById("video");
+  const frameImg = document.getElementById("frameImg");
+  const snapBtn = document.getElementById("snapBtn");
+  const switchBtn = document.getElementById("switchBtn");
+  const downloadLink = document.getElementById("downloadLink");
+
+  let currentStream = null;
+  let usingFront = true;
+
+  async function startCamera() {
+    if (currentStream) {
+      currentStream.getTracks().forEach(t => t.stop());
+    }
+
+    const constraints = {
+      video: {
+        facingMode: usingFront ? "user" : "environment",
+        width: { ideal: 1080 },
+        height: { ideal: 1920 },
+        aspectRatio: 9/16,
+        frameRate: { ideal: 30 },
+        zoom: false
+      },
+      audio: false
+    };
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      currentStream = stream;
+      video.srcObject = stream;
+
+      // Remove espelhamento da câmera frontal
+      if (usingFront) {
+        video.style.transform = "scaleX(-1)";
+      } else {
+        video.style.transform = "scaleX(1)";
+      }
+
+    } catch (err) {
+      alert("Erro ao acessar a câmera.");
+      console.log(err);
+    }
+  }
+
+  switchBtn.addEventListener("click", () => {
+    usingFront = !usingFront;
+    startCamera();
+  });
+
+
+  // Tirar foto sem achatar
+  snapBtn.addEventListener("click", () => {
+    const track = currentStream.getVideoTracks()[0];
+    const settings = track.getSettings();
+
+    const realWidth = settings.width;
+    const realHeight = settings.height;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = realWidth;
+    canvas.height = realHeight;
+
+    const ctx = canvas.getContext("2d");
+
+    // Desespelhar antes de capturar a câmera frontal
+    if (usingFront) {
+      ctx.translate(realWidth, 0);
+      ctx.scale(-1, 1);
+    }
+
+    ctx.drawImage(video, 0, 0, realWidth, realHeight);
+
+    // Desenha a moldura já no tamanho correto
+    ctx.drawImage(frameImg, 0, 0, realWidth, realHeight);
+
+    const imgData = canvas.toDataURL("image/png");
+
+    downloadLink.href = imgData;
+    downloadLink.download = "foto-evento.png";
+    downloadLink.style.display = "inline-block";
+    downloadLink.textContent = "Baixar foto";
+  });
+
+  startCamera();
+</script>
